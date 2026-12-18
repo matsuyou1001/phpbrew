@@ -37,7 +37,9 @@ function Show-Help {
         "（TS/NTS 両方あれば --ts/--nts か threading 設定で選択）。uninstall/protect/unprotect はフル指定のみです。",
         '',
         "install 時、同じマイナーバージョン・threading の php.ini が既にインストール済みならそれを引き継ぎ、",
-        "無ければ 'phpbrew config ini-template' で指定したテンプレート (既定: development) から php.ini を作成します。"
+        "無ければ 'phpbrew config ini-template' で指定したテンプレート (既定: development) から php.ini を作成します。",
+        "引き継ぐ php.ini の中で引き継ぎ元バージョンのフォルダを指すフルパス (extension_dir など) は、",
+        "新しいバージョンのフォルダに書き換えます。"
     )
     foreach ($line in $lines) { Write-PhpbrewInfo $line }
 }
