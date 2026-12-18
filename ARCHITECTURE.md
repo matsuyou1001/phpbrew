@@ -57,6 +57,9 @@ PATH 上から `phpbrew` として直接実行できるようにするための 
 - `ConvertTo-PhpVersionKey`: バージョン文字列を並べ替え用の `[version]` に変換
   （後述「バージョン解決の設計」参照）
 - `Get-Sha256Hex`: ダウンロードした zip のチェックサム検証用
+- `Read-TextFileWithEncoding`: 利用者が編集したファイル（php.ini）を書き換えるための読み込み。
+  UTF-8 として解釈できれば UTF-8（BOM の有無も記録）、できなければ Latin-1 として読み込み、
+  書き戻したときに変更していない部分のバイト列が変わらないようにする
 - `Get-InstalledVersionDirs`: `versions\` 配下のインストール済みバージョンディレクトリ一覧
 - `Resolve-LocalVersionName`: コマンド引数のバージョン文字列をローカルディレクトリ名
   （`X.Y.Z-ts` / `X.Y.Z-nts`）へ解決。フル指定・`-ts`/`-nts` 付きフル指定のほか、
@@ -81,6 +84,10 @@ PATH 上から `phpbrew` として直接実行できるようにするための 
   `versions\<local-name>\` へ展開し、`Initialize-PhpIni` で php.ini を用意
 - `Find-TemplatePhpIni` / `Initialize-PhpIni`: 同じマイナーバージョン・threading の
   既存インストールから php.ini を引き継ぐか、`config ini-template` のテンプレートから新規作成
+- `Update-PhpIniVersionDirPaths`: 引き継いだ php.ini の中で、引き継ぎ元バージョンのフォルダ
+  （`versions\<引き継ぎ元>`）を指すパスのフォルダ名の部分を新しいバージョンのものに置き換える。
+  区切り文字（`\` / `/`、連続も可）と大文字小文字の違いは同じパスとみなし、フォルダ名より前の部分は
+  元の書き方のまま残す。フォルダ名の直後が英数字・`.`・`-`・`_` のときは別フォルダとして置き換えない
 - `Uninstall-PhpVersion`: 使用中でなければバージョンディレクトリを削除
 - `Protect-PhpVersion` / `Unprotect-PhpVersion`: `config.json` の `protected` リストを更新
 - `Invoke-Prune`: マイナーバージョン・threading ごとにグループ化し、最新パッチ以外
