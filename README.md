@@ -66,7 +66,7 @@ phpbrew selfupdate                        phpbrew 本体を GitHub の最新版�
 
 `phpbrew use` にも `8.3` のようなブランチ指定ができます。インストール済みバージョンの中から `8.3.*` に合致するもっとも新しいリビジョンが選ばれ、そのリビジョンに TS 版・NTS 版が両方インストールされている場合は `--ts`/`--nts` の指定、それも無ければ `phpbrew config threading` の設定値で選ばれます。該当するバージョンが一つもインストールされていない場合はエラーになります。`uninstall`/`protect`/`unprotect` はこれまで通りフル指定のみです。
 
-`phpbrew protect` / `phpbrew unprotect` には `uninstall` と同様、インストール済みのフル指定バージョン（例: `8.3.10`）を指定してください（ブランチ指定・`latest` は不可）。保護したバージョンは `phpbrew prune` の削除対象から常に除外されます（使用中のバージョンと同様の扱い）。
+`phpbrew protect` / `phpbrew unprotect` には `uninstall` と同様、インストール済みのフル指定バージョン（例: `8.3.10`）を指定してください（ブランチ指定・`latest` は不可）。保護したバージョンは `phpbrew prune` の削除対象から常に除外されます（使用中のバージョンと同様の扱い）。`phpbrew list`（`ls`）では、保護したバージョンの名前が緑色で表示されます。
 
 ### 例
 

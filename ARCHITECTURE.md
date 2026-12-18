@@ -114,6 +114,7 @@ windows.php.net からのリモートバージョン情報取得・解決を担�
 - `Set-CurrentPhpVersion`: `Resolve-LocalVersionName -AllowBranch` でバージョン名を解決し、
   `current` ジャンクションを張り替える（`use` の実体。ブランチ指定を許可する唯一の呼び出し元）
 - `Show-VersionList` / `Show-CurrentVersion`: `list`（`ls`）/ `current` の表示処理
+  （`list` では `Get-ProtectedVersions` で保護済みと分かったバージョンの名前を緑色で表示する）
 
 ## 実行時のデータ配置（%USERPROFILE%\.phpbrew）
 
