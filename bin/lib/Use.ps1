@@ -50,6 +50,16 @@ function Set-CurrentPhpVersion {
 }
 
 function Show-VersionList {
+    <#
+    .SYNOPSIS
+        phpbrew list (ls) の本体。インストール済みの PHP バージョンを一覧表示する。
+    .DESCRIPTION
+        versions フォルダ内のバージョンを名前順に 1 行ずつ表示する。
+        使用中 (current) のバージョンには行頭に "* " を付け、それ以外は "  " で字下げする。
+        protect で保護したバージョンは、バージョン名の部分だけを緑色で表示する (行頭の "* " は色を付けない)。
+        一覧の後に、使用中のバージョン名 (未設定ならその旨) を表示する。
+        インストール済みのバージョンが 1 つも無い場合は、install を促すメッセージだけを表示する。
+    #>
     Initialize-PhpbrewHome
     $dirs = Get-InstalledVersionDirs
     if (-not $dirs -or $dirs.Count -eq 0) {
@@ -57,11 +67,14 @@ function Show-VersionList {
         return
     }
     $currentName = Get-CurrentVersionName
+    $protectedVersionNames = @(Get-ProtectedVersions)
     foreach ($dir in $dirs) {
-        if ($dir.Name -eq $currentName) {
-            Write-PhpbrewInfo "* $($dir.Name)"
+        $currentMarker = if ($dir.Name -eq $currentName) { '* ' } else { '  ' }
+        if ($protectedVersionNames -contains $dir.Name) {
+            Write-Host $currentMarker -NoNewline
+            Write-Host $dir.Name -ForegroundColor Green
         } else {
-            Write-PhpbrewInfo "  $($dir.Name)"
+            Write-PhpbrewInfo "$currentMarker$($dir.Name)"
         }
     }
     Write-PhpbrewInfo ''
