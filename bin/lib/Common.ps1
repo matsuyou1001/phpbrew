@@ -56,11 +56,35 @@ function Save-PhpbrewConfig {
 }
 
 function Get-ProtectedVersions {
+    <#
+    .SYNOPSIS
+        config.json に保存されている、prune の削除対象から除外するバージョン名の一覧を返す。
+    .DESCRIPTION
+        PowerShell は関数が返した配列を展開して出力するため、要素が 1 つなら文字列、0 個なら $null が
+        呼び出し元に渡る。呼び出し元では必ず @(Get-ProtectedVersions) のように配列に包んで受け取ること
+        (包まずに + で要素を足すと、文字列の連結になる)。
+
+        以前の版では上記の理由で、protect を 2 件目に使うと "8.5.14-ts8.5.14-nts" のように
+        バージョン名が連結されて保存されていた。値全体がバージョン名 (X.Y.Z-ts、X.Y.Z-N-nts など) を
+        つなげたものになっている場合は、1 つずつに分けて返す。バージョン名の形式に当てはまらない値は
+        消さずにそのまま返す。分けた一覧は、次に protect / unprotect で保存したときに config.json に書き込まれる。
+    .OUTPUTS
+        バージョン名の文字列 (重複を除いて昇順に並べたもの)。
+    #>
     $config = Get-PhpbrewConfig
     if (-not $config.ContainsKey('protected') -or -not $config['protected']) {
         return @()
     }
-    return @($config['protected'])
+    $versionNamePattern = '\d+\.\d+\.\d+(?:-\d+)?-(?:ts|nts)'
+    $versionNames = foreach ($entry in @($config['protected'])) {
+        $entryText = [string]$entry
+        if ($entryText -match "^(?:$versionNamePattern)+$") {
+            [regex]::Matches($entryText, $versionNamePattern) | ForEach-Object { $_.Value }
+        } else {
+            $entryText
+        }
+    }
+    return @($versionNames | Sort-Object -Unique)
 }
 
 function Save-ProtectedVersions {

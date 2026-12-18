@@ -215,6 +215,17 @@ function Uninstall-PhpVersion {
 }
 
 function Protect-PhpVersion {
+    <#
+    .SYNOPSIS
+        phpbrew protect の本体。指定したインストール済みバージョンを prune の削除対象から除外する。
+    .DESCRIPTION
+        バージョン指定をローカルのフォルダ名 (例: 8.5.14-ts) に解決し、インストールされていなければエラーにする。
+        既に保護されていればその旨を表示して終わり、そうでなければ config.json の protected に追加して保存する。
+    .PARAMETER VersionArg
+        コマンドに渡されたバージョン指定。フル指定 (8.5.14、8.5.12-1、8.5.14-ts など) のみ受け付ける。
+    .PARAMETER ThreadingFlag
+        --ts / --nts で指定された threading。空なら config の threading を使う。
+    #>
     param(
         [Parameter(Mandatory)][string]$VersionArg,
         [string]$ThreadingFlag
@@ -227,7 +238,8 @@ function Protect-PhpVersion {
         Exit-WithError "PHP $localName はインストールされていません。"
     }
 
-    $protected = Get-ProtectedVersions
+    # 要素が 1 つだと文字列が返るため、配列に包んでから + で追加する (包まないと文字列の連結になる)
+    $protected = @(Get-ProtectedVersions)
     if ($protected -contains $localName) {
         Write-PhpbrewInfo "PHP $localName は既に保護されています。"
         return
@@ -238,6 +250,18 @@ function Protect-PhpVersion {
 }
 
 function Unprotect-PhpVersion {
+    <#
+    .SYNOPSIS
+        phpbrew unprotect の本体。指定したバージョンの保護を解除し、prune の削除対象に戻す。
+    .DESCRIPTION
+        バージョン指定をローカルのフォルダ名 (例: 8.5.14-ts) に解決し、保護されていなければその旨を表示して終わる。
+        保護されていれば config.json の protected から取り除いて保存する。
+        インストールの有無は確認しないため、アンインストール済みのバージョンの保護も解除できる。
+    .PARAMETER VersionArg
+        コマンドに渡されたバージョン指定。フル指定 (8.5.14、8.5.12-1、8.5.14-ts など) のみ受け付ける。
+    .PARAMETER ThreadingFlag
+        --ts / --nts で指定された threading。空なら config の threading を使う。
+    #>
     param(
         [Parameter(Mandatory)][string]$VersionArg,
         [string]$ThreadingFlag
@@ -245,7 +269,7 @@ function Unprotect-PhpVersion {
     Initialize-PhpbrewHome
     $localName = Resolve-LocalVersionName -VersionInput $VersionArg -ThreadingOverride $ThreadingFlag
 
-    $protected = Get-ProtectedVersions
+    $protected = @(Get-ProtectedVersions)
     if ($protected -notcontains $localName) {
         Write-PhpbrewInfo "PHP $localName は保護されていません。"
         return
@@ -256,6 +280,16 @@ function Unprotect-PhpVersion {
 }
 
 function Invoke-Prune {
+    <#
+    .SYNOPSIS
+        phpbrew prune の本体。マイナーバージョン・threading ごとに最新のパッチだけを残し、古いバージョンを削除する。
+    .DESCRIPTION
+        インストール済みのバージョンを X.Y-ts / X.Y-nts の単位でまとめ、それぞれ最新のもの以外を削除対象にする。
+        使用中 (current) のバージョンと、protect で保護したバージョンは削除対象から除外する。
+        削除対象を表示したうえで確認を求め、y または yes と答えたときだけ削除する。
+    .PARAMETER DryRun
+        指定すると削除対象を表示するだけで、確認も削除も行わない。
+    #>
     param([switch]$DryRun)
     Initialize-PhpbrewHome
     $dirs = Get-InstalledVersionDirs
@@ -264,7 +298,7 @@ function Invoke-Prune {
         return
     }
     $currentName = Get-CurrentVersionName
-    $protectedVersions = Get-ProtectedVersions
+    $protectedVersions = @(Get-ProtectedVersions)
 
     $groups = $dirs | Group-Object {
         if ($_.Name -match '^(?<branch>\d+\.\d+)\.\d+(?:-\d+)?-(?<th>ts|nts)$') {
