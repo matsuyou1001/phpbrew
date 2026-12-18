@@ -23,7 +23,88 @@ function Find-TemplatePhpIni {
     return $null
 }
 
+function Update-PhpIniVersionDirPaths {
+    <#
+    .SYNOPSIS
+        php.ini の中で引き継ぎ元バージョンのフォルダを指すフルパスを、新しいバージョンのフォルダに書き換える。
+    .DESCRIPTION
+        Apache などから phpbrew 管理下の PHP を使う場合、php.ini の extension_dir などに
+        versions\<バージョン名> を含むフルパスを書くことがある。php.ini を引き継いだだけでは
+        新しいバージョンが古いバージョンの ext フォルダを読みに行ってしまうため、
+        SourceVersionDir を指すパスのバージョン名の部分を TargetVersionName に置き換える。
+
+        - パスの区切りは \ と / のどちらでも、また連続していても (\\ など) 一致させる
+        - 大文字小文字は区別しない (Windows のパスと同じ扱い)
+        - 置き換えるのは末尾のバージョン名の部分だけで、それより前の部分 (C:/Users/... など) は
+          区切り文字・大文字小文字も含めて元の書き方のまま残す
+        - バージョン名の直後が英数字・'.'・'-'・'_' のときは別のフォルダ名とみなして置き換えない
+          (8.5.14-ts で 8.5.14-ts_old などに一致させないため)
+        - コメント行も含めてファイル全体を対象にする
+        置き換えが 1 か所も無いときはファイルに書き込まない。
+        エンコーディングと改行コードは元のファイルのまま保つ。
+    .PARAMETER IniPath
+        書き換える php.ini のパス (新しいバージョン側にコピー済みのもの)。
+    .PARAMETER SourceVersionDir
+        php.ini の引き継ぎ元バージョンのフォルダのフルパス (例: C:\Users\me\.phpbrew\versions\8.5.14-ts)。
+    .PARAMETER TargetVersionName
+        新しいバージョンのフォルダ名 (例: 8.5.15-ts)。SourceVersionDir と同じ親フォルダにあるものとする。
+    .OUTPUTS
+        書き換えた行ごとの LineNumber (1 始まりの行番号) と Text (書き換え後の行) を持つ PSCustomObject。
+        書き換えが無ければ何も出力しない。
+    #>
+    param(
+        [Parameter(Mandatory)][string]$IniPath,
+        [Parameter(Mandatory)][string]$SourceVersionDir,
+        [Parameter(Mandatory)][string]$TargetVersionName
+    )
+    $separatorPattern = '[\\/]+'
+    $sourceVersionName = Split-Path -Leaf $SourceVersionDir
+    $versionsDirSegments = (Split-Path -Parent $SourceVersionDir) -split $separatorPattern | Where-Object { $_ }
+    $versionsDirPattern = ($versionsDirSegments | ForEach-Object { [regex]::Escape($_) }) -join $separatorPattern
+    $sourcePathPattern = "(?<versionsDir>$versionsDirPattern$separatorPattern)$([regex]::Escape($sourceVersionName))(?![\w.-])"
+    $sourcePathRegex = New-Object System.Text.RegularExpressions.Regex -ArgumentList $sourcePathPattern, ([System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+    $replacement = '${versionsDir}' + $TargetVersionName.Replace('$', '$$')
+
+    $iniFile = Read-TextFileWithEncoding -Path $IniPath
+    # CRLF の行は末尾に `r が残るので、`n で分割して `n で結合すれば改行コードは元のままになる
+    $lines = $iniFile.Text -split "`n"
+    $rewrittenLines = @()
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        $rewrittenLine = $sourcePathRegex.Replace($lines[$index], $replacement)
+        if ($rewrittenLine -cne $lines[$index]) {
+            $lines[$index] = $rewrittenLine
+            $rewrittenLines += [pscustomobject]@{ LineNumber = $index + 1; Text = $rewrittenLine.TrimEnd("`r") }
+        }
+    }
+
+    if ($rewrittenLines.Count -gt 0) {
+        [System.IO.File]::WriteAllText($IniPath, ($lines -join "`n"), $iniFile.Encoding)
+    }
+    return $rewrittenLines
+}
+
 function Initialize-PhpIni {
+    <#
+    .SYNOPSIS
+        新しくインストールしたバージョンのフォルダに php.ini を用意する。
+    .DESCRIPTION
+        php.ini が既にあれば何もしない。無ければ次の順で作成する。
+        1. 同じマイナーバージョンのインストール済みバージョンに php.ini があれば、それをコピーして引き継ぐ
+           (探し方は Find-TemplatePhpIni を参照)。引き継いだ php.ini の中で引き継ぎ元バージョンの
+           フォルダを指すフルパスは、Update-PhpIniVersionDirPaths で新しいバージョンのフォルダに書き換え、
+           書き換えた行を表示する
+        2. 引き継ぎ元が無ければ、config の ini-template で指定したテンプレート
+           (php.ini-development / php.ini-production) をコピーする
+    .PARAMETER TargetDir
+        新しくインストールしたバージョンのフォルダのフルパス。
+    .PARAMETER Version
+        インストールしたバージョン (例: 8.5.15、8.5.12-1)。引き継ぎ元のマイナーバージョンの判定に使う。
+    .PARAMETER Threading
+        インストールした版の threading ('ts' または 'nts')。引き継ぎ元を選ぶときに同じ threading を優先する。
+    .PARAMETER LocalName
+        新しくインストールしたバージョンのフォルダ名 (例: 8.5.15-ts)。引き継ぎ元の候補から自分自身を除くのと、
+        php.ini 内のパスの書き換え先に使う。
+    #>
     param(
         [Parameter(Mandatory)][string]$TargetDir,
         [Parameter(Mandatory)][string]$Version,
@@ -37,6 +118,15 @@ function Initialize-PhpIni {
     if ($template) {
         Copy-Item -LiteralPath $template -Destination $iniPath -Force
         Write-PhpbrewInfo "同じマイナーバージョンの php.ini を引き継ぎました: $template"
+
+        $sourceVersionDir = Split-Path -Parent $template
+        $rewrittenLines = @(Update-PhpIniVersionDirPaths -IniPath $iniPath -SourceVersionDir $sourceVersionDir -TargetVersionName $LocalName)
+        if ($rewrittenLines.Count -gt 0) {
+            Write-PhpbrewInfo "php.ini 内の $(Split-Path -Leaf $sourceVersionDir) のフォルダを指すパスを $LocalName に書き換えました ($($rewrittenLines.Count) 行):"
+            foreach ($rewrittenLine in $rewrittenLines) {
+                Write-PhpbrewInfo "  $($rewrittenLine.LineNumber): $($rewrittenLine.Text.Trim())"
+            }
+        }
         return
     }
 

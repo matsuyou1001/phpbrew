@@ -112,6 +112,41 @@ function Get-Sha256Hex {
     return -join ($hashBytes | ForEach-Object { $_.ToString('x2') })
 }
 
+function Read-TextFileWithEncoding {
+    <#
+    .SYNOPSIS
+        テキストファイルを、書き戻しに使うエンコーディングと合わせて読み込む。
+    .DESCRIPTION
+        php.ini のように利用者が編集したファイルを書き換えるとき、変更しない部分のバイト列が
+        変わらないようにするための読み込み処理。
+        UTF-8 として正しく解釈できるファイル (BOM の有無を問わない) は UTF-8 として読み込み、
+        書き戻し用のエンコーディングも BOM の有無を元のファイルに合わせる。
+        Shift_JIS など UTF-8 として解釈できないファイルは ISO-8859-1 (Latin-1) として読み込む。
+        Latin-1 は 1 バイトを 1 文字に 1 対 1 で対応させるため、ASCII 部分の置換をしても
+        それ以外のバイト列は書き戻し後に元と同じになる。
+        Get-Content / Set-Content は PowerShell のバージョンによって既定のエンコーディングが
+        異なるため使わない。
+    .PARAMETER Path
+        読み込むファイルのパス。
+    .OUTPUTS
+        Text (読み込んだ文字列。改行コードは元のまま) と Encoding (書き戻しに使う
+        System.Text.Encoding) を持つ PSCustomObject。
+    #>
+    param([Parameter(Mandatory)][string]$Path)
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    $hasUtf8Bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+    $bomLength = if ($hasUtf8Bom) { 3 } else { 0 }
+    $strictUtf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false, $true
+    try {
+        $text = $strictUtf8.GetString($bytes, $bomLength, $bytes.Length - $bomLength)
+        $encoding = New-Object System.Text.UTF8Encoding -ArgumentList $hasUtf8Bom
+    } catch {
+        $encoding = [System.Text.Encoding]::GetEncoding(28591)
+        $text = $encoding.GetString($bytes)
+    }
+    return [pscustomobject]@{ Text = $text; Encoding = $encoding }
+}
+
 function Enable-Tls12 {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12

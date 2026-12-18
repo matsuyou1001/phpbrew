@@ -125,6 +125,8 @@ phpbrew selfupdate
 `install` 時、各バージョンのフォルダには `php.ini` が存在しない状態で展開されるため、phpbrew が自動的に作成します。
 
 1. **同じマイナーバージョン（例: 8.3.x）・同じ threading が既にインストール済みで `php.ini` を持っている場合**は、それをコピーして引き継ぎます（同じ threading が無ければ他の threading のものを流用します）。
+   - 引き継いだ `php.ini` の中に引き継ぎ元バージョンのフォルダを指すフルパスがあれば、新しいバージョンのフォルダに書き換え、書き換えた行を表示します。Apache から使うために `extension_dir = "C:/Users/<ユーザー名>/.phpbrew/versions/8.5.14-ts/ext"` のように書いている場合、`8.5.15` をインストールすると `.../versions/8.5.15-ts/ext` になります。区切り文字は `\`・`/` のどちらでも、大文字小文字が違っていても書き換えます。
+   - `current` を指すパスや、引き継ぎ元以外のバージョンのフォルダを指すパスは書き換えません。また、Apache の設定ファイル（`LoadModule` / `PHPIniDir`）は phpbrew の管理外のため、バージョンを上げたときは手で書き換えてください。
 2. **引き継ぎ元が無い場合**は、`phpbrew config ini-template` で指定したテンプレート（`php.ini-development` または `php.ini-production`。既定は `development`）から作成します。
 
 ```powershell
